@@ -7,9 +7,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="OutofMemory">
+    <meta name="apple-mobile-web-app-title" content="Out of Memory">
     <link rel="manifest" href="manifest.webmanifest">
-    <title>OutofMemory</title>
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <title>Out of Memory Demo</title>
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1F1F20 }
       #unity-container { position: fixed; inset: 0; background: #1F1F20 }
@@ -17,6 +19,9 @@
       #unity-loading-bar { position: absolute; left: 50%; top: 50%; width: 40%; height: 6px; transform: translate(-50%, -50%); background: rgba(255, 255, 255, 0.15) }
       #unity-progress-bar-full { width: 0%; height: 100%; background: rgba(255, 255, 255, 0.8) }
       #unity-warning { position: absolute; left: 50%; top: 5%; transform: translate(-50%); font-family: sans-serif; display: none }
+      #unity-start { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; transform: translate(-50%, -50%); display: none; padding: 0; border: 3px solid rgba(255, 255, 255, 0.8); border-radius: 50%; background: rgba(255, 255, 255, 0.1); cursor: pointer }
+      #unity-start:hover, #unity-start:focus-visible { background: rgba(255, 255, 255, 0.25); outline: none }
+      #unity-start svg { display: block; width: 40px; height: 40px; margin: 0 auto; transform: translateX(4px) }
     </style>
   </head>
   <body>
@@ -25,6 +30,10 @@
       <div id="unity-loading-bar">
         <div id="unity-progress-bar-full"></div>
       </div>
+      <!-- No words: the game's string tables have not loaded yet, so the button could not say them in the player's language. -->
+      <button id="unity-start" type="button" aria-label="Play">
+        <svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="rgba(255, 255, 255, 0.8)"/></svg>
+      </button>
       <div id="unity-warning"></div>
     </div>
     <script>
@@ -56,15 +65,87 @@
         updateBannerVisibility();
       }
 
-      // Browsers grant fullscreen only inside a gesture, so the page asks on every tap or click made outside
-      // fullscreen: the first enters it, and the next one after the player leaves enters it again. The container, not
-      // Unity's canvas, goes fullscreen, so a tap during loading counts too.
+      // Browsers grant fullscreen only inside a gesture, so while the player wants it the page asks on every tap or
+      // click made outside fullscreen: the first enters it, and the next one after the player leaves enters it again.
+      // The container, not Unity's canvas, goes fullscreen, so the loading bar shows in it too.
       var fullscreenEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
       var requestFullscreen = container.requestFullscreen || container.webkitRequestFullscreen;
+      // A saved contract, like the game's option keys: renaming it forgets every player's choice.
+      var fullscreenKey = "OutOfMemory.Options.BrowserFullscreen";
+      // On from a request until the browser answers, so a click and the start button's own call ask only once.
+      var fullscreenAsked = false;
+      // On from the page's own exit until the browser has left, so that exit is never taken for the player's Escape.
+      var fullscreenLeaving = false;
 
       function fullscreenElement()
       {
         return document.fullscreenElement || document.webkitFullscreenElement;
+      }
+
+      // External input: the page's storage may be refused, as in some private windows, and then the default stands.
+      function readFullscreenPreferred()
+      {
+        try
+        {
+          return localStorage.getItem(fullscreenKey) !== "0";
+        }
+        catch (error)
+        {
+          console.warn("Fullscreen choice unreadable: " + error.message);
+          return true;
+        }
+      }
+
+      // What the Options page reads and writes through BrowserFullscreen.jslib. The choice lives in the page's own
+      // storage, not the game's save files, since the page needs it before the game has loaded.
+      var fullscreen = {
+        offered: !!fullscreenEnabled,
+        preferred: readFullscreenPreferred(),
+        // On once the page leaves fullscreen while the player wants it, which Firefox and Safari do on Escape, until
+        // the game takes it, which opens Pause / Build during a run.
+        left: false,
+        setPreferred: function (on)
+        {
+          fullscreen.preferred = on;
+          try
+          {
+            localStorage.setItem(fullscreenKey, on ? "1" : "0");
+          }
+          catch (error)
+          {
+            console.warn("Fullscreen choice not saved: " + error.message);
+          }
+          if (on)
+          {
+            // The toggle's click is still the page's latest gesture, which browsers honour for a few seconds.
+            enterFullscreen();
+          }
+          else if (fullscreenElement())
+          {
+            exitFullscreen();
+          }
+        },
+        takeExit: function ()
+        {
+          var left = fullscreen.left;
+          fullscreen.left = false;
+          return left;
+        },
+      };
+      window.outOfMemoryFullscreen = fullscreen;
+
+      // Chrome and Edge let a fullscreen page take Escape, which then reaches the game and opens Pause / Build; the
+      // player leaves fullscreen by holding it. Firefox and Safari offer no such lock, so Escape leaves fullscreen there
+      // and the game hears it through fullscreen.left instead.
+      function lockEscape()
+      {
+        if (!navigator.keyboard || !navigator.keyboard.lock)
+        {
+          return;
+        }
+        navigator.keyboard.lock(["Escape"]).catch(function (error) {
+          console.info("Escape lock refused: " + error.message);
+        });
       }
 
       // Only a fullscreen page may lock its orientation, and desktop browsers refuse the lock, so a touch screen alone
@@ -80,55 +161,122 @@
         });
       }
 
+      function exitFullscreen()
+      {
+        fullscreenLeaving = true;
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      }
+
       function enterFullscreen()
       {
-        if (fullscreenElement())
+        if (fullscreenElement() || fullscreenAsked)
         {
           return;
         }
+        fullscreenAsked = true;
         // Safari's prefixed call returns nothing rather than a promise.
         Promise.resolve(requestFullscreen.call(container, { navigationUI: "hide" }))
-          .then(lockLandscape)
+          .then(function () {
+            lockLandscape();
+            lockEscape();
+          })
           .catch(function (error) {
             console.warn("Fullscreen refused: " + error.message);
+          })
+          .finally(function () {
+            fullscreenAsked = false;
           });
       }
 
       if (fullscreenEnabled)
       {
         // Capture, so the request goes out before Unity's own handlers see the event.
-        document.addEventListener("pointerup", enterFullscreen, true);
+        document.addEventListener("pointerup", function () {
+          if (fullscreen.preferred)
+          {
+            enterFullscreen();
+          }
+        }, true);
+        document.addEventListener(document.fullscreenEnabled ? "fullscreenchange" : "webkitfullscreenchange", function () {
+          if (fullscreenElement())
+          {
+            // The click that turns the toggle off has already asked for fullscreen, before the game heard it, so the
+            // page leaves as it arrives. Here rather than in the request's promise, which Safari resolves at once.
+            if (!fullscreen.preferred)
+            {
+              exitFullscreen();
+            }
+          }
+          else if (fullscreenLeaving)
+          {
+            fullscreenLeaving = false;
+            // The toggle went back on while the page was still leaving, when enterFullscreen still saw it fullscreen;
+            // its click is still the page's latest gesture.
+            if (fullscreen.preferred)
+            {
+              enterFullscreen();
+            }
+          }
+          else if (fullscreen.preferred)
+          {
+            fullscreen.left = true;
+          }
+        });
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/11522d7bd357edd8c6f1820fba61e788.loader.js";
+      var loaderUrl = buildUrl + "/1ea30f5c8437a4cbce1f468d04d32cc3.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/dea39433bd05d35893ecaf840381e7a2.data.unityweb",
-        frameworkUrl: buildUrl + "/608e80118b60a49f0e48fe065baab9f0.framework.js.unityweb",
-        codeUrl: buildUrl + "/a2c34e8ef84dbab1c30a67ed8209e29d.wasm.unityweb",
+        dataUrl: buildUrl + "/bf6c1e2c119ff50d2468e57ec0da71bd.data.unityweb",
+        frameworkUrl: buildUrl + "/557d23e71699a724b913cab4f2061718.framework.js.unityweb",
+        codeUrl: buildUrl + "/370a4765e76b860fadc4474878455c43.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Happy Figs",
-        productName: "OutofMemory",
+        productName: "Out of Memory",
         productVersion: "0.0.1",
         showBanner: unityShowBanner,
         // The game's saves are files under persistentDataPath, which reach the browser's IndexedDB only when synced.
         autoSyncPersistentDataPath: true,
       };
 
-      var script = document.createElement("script");
-      script.src = loaderUrl;
-      script.onload = function ()
+      function load()
       {
-        createUnityInstance(canvas, config, function (progress) {
-          progressBarFull.style.width = 100 * progress + "%";
-        }).then(function () {
-          loadingBar.style.display = "none";
-        }).catch(function (message) {
-          alert(message);
-        });
-      };
-      document.body.appendChild(script);
+        loadingBar.style.display = "block";
+        var script = document.createElement("script");
+        script.src = loaderUrl;
+        script.onload = function ()
+        {
+          createUnityInstance(canvas, config, function (progress) {
+            progressBarFull.style.width = 100 * progress + "%";
+          }).then(function () {
+            loadingBar.style.display = "none";
+          }).catch(function (message) {
+            alert(message);
+          });
+        };
+        document.body.appendChild(script);
+      }
+
+      // A player who wants fullscreen presses play first, since only a gesture enters it: the loading, the logo and the
+      // language screen then show fullscreen. Without the choice, or where the browser offers no fullscreen at all, the
+      // game loads at once.
+      if (fullscreen.offered && fullscreen.preferred)
+      {
+        var start = document.querySelector("#unity-start");
+        loadingBar.style.display = "none";
+        start.style.display = "block";
+        start.addEventListener("click", function () {
+          enterFullscreen();
+          start.remove();
+          load();
+        }, { once: true });
+        start.focus();
+      }
+      else
+      {
+        load();
+      }
     </script>
   </body>
 </html>

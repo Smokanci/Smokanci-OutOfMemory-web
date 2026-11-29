@@ -1,6 +1,7 @@
 {
-  "name": "OutofMemory",
-  "short_name": "OutofMemory",
+  "name": "Out of Memory",
+  "short_name": "Out of Memory",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }],
   "start_url": "index.html",
   "display": "fullscreen",
   "orientation": "landscape",
