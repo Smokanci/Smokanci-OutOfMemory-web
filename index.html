@@ -8,6 +8,10 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Out of Memory">
+    <!-- The page is dark already. A browser's forced dark mode, or Dark Reader, would grey the play button's white ring
+         and hide its triangle against the background. -->
+    <meta name="color-scheme" content="dark">
+    <meta name="darkreader-lock">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" href="icon.png">
     <link rel="apple-touch-icon" href="icon.png">
@@ -18,7 +22,7 @@
       #unity-canvas { display: block; width: 100%; height: 100%; background: #1F1F20; touch-action: none }
       #unity-loading-bar { position: absolute; left: 50%; top: 50%; width: 40%; height: 6px; transform: translate(-50%, -50%); background: rgba(255, 255, 255, 0.15) }
       #unity-progress-bar-full { width: 0%; height: 100%; background: rgba(255, 255, 255, 0.8) }
-      #unity-warning { position: absolute; left: 50%; top: 5%; transform: translate(-50%); font-family: sans-serif; display: none }
+      #unity-warning { position: absolute; left: 50%; top: 5%; transform: translate(-50%); font-family: sans-serif; color: black; display: none }
       #unity-start { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; transform: translate(-50%, -50%); display: none; padding: 0; border: 3px solid rgba(255, 255, 255, 0.8); border-radius: 50%; background: rgba(255, 255, 255, 0.1); cursor: pointer }
       #unity-start:hover, #unity-start:focus-visible { background: rgba(255, 255, 255, 0.25); outline: none }
       #unity-start svg { display: block; width: 40px; height: 40px; margin: 0 auto; transform: translateX(4px) }
@@ -225,16 +229,16 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/1ea30f5c8437a4cbce1f468d04d32cc3.loader.js";
+      var loaderUrl = buildUrl + "/b5b95ab4dd36bd95f745afb7ea1c4c7d.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/bf6c1e2c119ff50d2468e57ec0da71bd.data.unityweb",
-        frameworkUrl: buildUrl + "/557d23e71699a724b913cab4f2061718.framework.js.unityweb",
-        codeUrl: buildUrl + "/370a4765e76b860fadc4474878455c43.wasm.unityweb",
+        dataUrl: buildUrl + "/145e599b65ed07707f26cf3f71fda502.data.unityweb",
+        frameworkUrl: buildUrl + "/fc4bf959dad2b0287416ec051255940e.framework.js.unityweb",
+        codeUrl: buildUrl + "/f770dc15ea30edde8391bd8661d464e5.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Happy Figs",
         productName: "Out of Memory",
-        productVersion: "0.0.1",
+        productVersion: "1.0.0",
         showBanner: unityShowBanner,
         // The game's saves are files under persistentDataPath, which reach the browser's IndexedDB only when synced.
         autoSyncPersistentDataPath: true,
